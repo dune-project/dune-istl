@@ -5,6 +5,9 @@ SPDX-License-Identifier: LicenseRef-GPL-2.0-only-with-DUNE-exception
 
 # Master (will become release 2.12)
 
+- SuperLU and UMFPack now accept optional domain and range vector template arguments,
+  defaulting to types deduced from the matrix.
+
 - Fix out-of-bounds access in `MatrixHierarchy::getCoarsestAggregatesOnFinest` when the
   number of levels differs between processes (e.g. after redistribution), which could
   abort under `_GLIBCXX_ASSERTIONS`.
