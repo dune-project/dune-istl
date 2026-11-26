@@ -155,7 +155,7 @@ namespace Dune
           )doc" );
 
         module.def( "BiCGSTABSolver", [] ( LinearOperator< X, X > &op, Preconditioner< X, X > &prec, double reduction, int maxit, int verbose ) {
-            return static_cast< Solver * >( new Dune::CGSolver< X >( op, prec, reduction, maxit, verbose ) );
+            return static_cast< Solver * >( new Dune::BiCGSTABSolver< X >( op, prec, reduction, maxit, verbose ) );
           }, "operator"_a, "preconditioner"_a, "reduction"_a, "maxIterations"_a = std::numeric_limits< int >::max(), "verbose"_a = 0, pybind11::keep_alive< 0, 1 >(), pybind11::keep_alive< 0, 2 >(),
           R"doc(
             Biconjugate gradient stabilized iterative solver
@@ -172,7 +172,7 @@ namespace Dune
           )doc" );
 
         module.def( "MinResSolver", [] ( LinearOperator< X, X > &op, Preconditioner< X, X > &prec, double reduction, int maxit, int verbose ) {
-            return static_cast< Solver * >( new Dune::CGSolver< X >( op, prec, reduction, maxit, verbose ) );
+            return static_cast< Solver * >( new Dune::MINRESSolver< X >( op, prec, reduction, maxit, verbose ) );
           }, "operator"_a, "preconditioner"_a, "reduction"_a, "maxIterations"_a = std::numeric_limits< int >::max(), "verbose"_a = 0, pybind11::keep_alive< 0, 1 >(), pybind11::keep_alive< 0, 2 >(),
           R"doc(
             Minimal residual iterative solver
