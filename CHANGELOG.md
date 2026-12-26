@@ -8,6 +8,10 @@ SPDX-License-Identifier: LicenseRef-GPL-2.0-only-with-DUNE-exception
 - Fix the size passed to the allocator when freeing `BCRSMatrix` rows that were allocated
   one by one (row-wise build without preset `nnz`).
 
+- Fix configuring the `AMG` from a `ParameterTree`: `accumulationMode = successive` no longer
+  sets the coarsen target to 2, `minCoarseningRate` accepts non-integer values, and
+  `defaultAggregationSizeMode` uses `maxAggregateDistance` as documented.
+
 - SuperLU and UMFPack now accept optional domain and range vector template arguments,
   defaulting to types deduced from the matrix.
 
