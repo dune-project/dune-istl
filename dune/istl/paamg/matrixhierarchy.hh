@@ -581,6 +581,8 @@ namespace Dune
           aggregatesMap->free();
           delete aggregatesMap;
           aggregatesMaps_.pop_back();
+          GraphCreator::free(graphs);
+          delete std::get<0>(graphs);
 
           if(criterion.accumulate() && mlevel.isRedistributed() && info->communicator().size()>1) {
             // coarse level matrix was already redistributed, but to more than 1 process
