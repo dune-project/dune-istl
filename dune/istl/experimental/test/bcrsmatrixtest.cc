@@ -396,6 +396,26 @@ int main(int argc, char** argv)
     }
   }
 
+  // Implicit build without a single entry: a valid matrix of zeros.
+  {
+    using Matrix = Experimental::BCRSMatrix<double>;
+    Matrix mat(3, 5, 4, 1.2, Matrix::implicit);
+    mat.compress();
+    if (mat.N() != 3 || mat.M() != 5 || mat.nonzeroes() != 0 || mat.buildMode() != Matrix::unknown) {
+      std::cerr << "ERROR: compress() without entries must give an empty pattern" << std::endl;
+      ++ret;
+    }
+    mat = 0.0;
+    BlockVector<double> x(5), y(3);
+    x = 1.0;
+    y = 2.0;
+    mat.mv(x, y);
+    if (y.two_norm() != 0.0) {
+      std::cerr << "ERROR: product with an empty matrix must be zero" << std::endl;
+      ++ret;
+    }
+  }
+
   // Allocator propagation must be correct for copy and move assignment.
   {
     using Alloc = CustomAllocator<double>;

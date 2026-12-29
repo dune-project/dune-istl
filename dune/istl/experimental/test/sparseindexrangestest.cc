@@ -141,6 +141,22 @@ constexpr bool constTest() {
   return checks;
 }
 
+// A builder that never got an index gives index sets that are all empty.
+template<class IndexRanges>
+constexpr bool testEmptyUnsequencedBuilder()
+{
+  using namespace Dune::Experimental;
+  bool checks = true;
+  for (std::size_t avg : {0, 4}) {
+    UnsequencedSparseIndexRangeBuilder builder(3, 6, avg);
+    const auto pattern = IndexRanges(std::move(builder));
+    checks &= (pattern.size() == 3) and (pattern.count() == 0);
+    for (std::size_t i = 0; i < 3; ++i)
+      checks &= (pattern[i].size() == 0) and (pattern[i].begin() == pattern[i].end());
+  }
+  return checks;
+}
+
 template<class IndexRanges>
 constexpr bool constexprPreSizedUnsequencedSparseIndexRangeBuilderTest()
 {
@@ -445,6 +461,8 @@ int main()
 
   test.check(constexprPreSizedUnsequencedSparseIndexRangeBuilderTest<SparseIndexRanges<>>(), "SparseIndexRanges unsequenced pre-sized builder constexpr test");
   test.check(constexprPreSizedUnsequencedSparseIndexRangeBuilderTest<CompressedSparseIndexRanges<>>(), "CompressedSparseIndexRanges unsequenced pre-sized builder constexpr test");
+  test.check(testEmptyUnsequencedBuilder<SparseIndexRanges<>>(), "SparseIndexRanges from a builder without indices");
+  test.check(testEmptyUnsequencedBuilder<CompressedSparseIndexRanges<>>(), "CompressedSparseIndexRanges from a builder without indices");
   test.check(constexprUnsequencedSparseIndexRangeBuilderTest<SparseIndexRanges<>>(), "SparseIndexRanges unsequenced builder constexpr test");
   test.check(constexprUnsequencedSparseIndexRangeBuilderTest<CompressedSparseIndexRanges<>>(), "CompressedSparseIndexRanges unsequenced builder constexpr test");
   test.check(constexprSequencedSparseIndexRangeBuilderTest<SparseIndexRanges<>>(), "SparseIndexRanges sequenced builder constexpr test");
