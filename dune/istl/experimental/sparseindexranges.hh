@@ -1469,6 +1469,9 @@ namespace Impl
       indices_(nullptr),
       alloc_(builder.alloc_)
   {
+    // Without any addIndex() the sizes are still open. Finish them: all index sets are empty.
+    if (builder.stage_ == UnsequencedSparseIndexRangeBuilder<OtherAlloc>::Stage::BuildSizes)
+      builder.endSizes();
     assert(builder.stage_ == UnsequencedSparseIndexRangeBuilder<OtherAlloc>::Stage::BuildSetIndices && "Sparsity pattern is not in correct build mode");
 
     // Compress on builder-owned storage
@@ -1742,6 +1745,9 @@ namespace Impl
         indices_(static_cast<uint_least64_t *>(nullptr)),
         alloc_(builder.alloc_)
   {
+    // Without any addIndex() the sizes are still open. Finish them: all index sets are empty.
+    if (builder.stage_ == UnsequencedSparseIndexRangeBuilder<OtherAlloc>::Stage::BuildSizes)
+      builder.endSizes();
     assert(builder.stage_ == UnsequencedSparseIndexRangeBuilder<OtherAlloc>::Stage::BuildSetIndices && "Sparsity pattern is not in correct build mode");
 
     // Compress on builder-owned storage
