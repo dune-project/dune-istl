@@ -33,21 +33,23 @@
 #include "anisotropic.hh"
 
 // Count the memory blocks in use, to find leaks also without a sanitizer.
-static std::ptrdiff_t usedBlocks = 0;
+// It is volatile because compilers may assume that a call to operator new does not change our
+// variables. Clang then keeps an old count across the call and loses an increment.
+static volatile std::ptrdiff_t usedBlocks = 0;
 
 void* operator new(std::size_t size)
 {
   void* p = std::malloc(size > 0 ? size : 1);
   if (not p)
     throw std::bad_alloc();
-  ++usedBlocks;
+  usedBlocks = usedBlocks + 1; // ++ on volatile is deprecated in C++20
   return p;
 }
 
 void operator delete(void* p) noexcept
 {
   if (p)
-    --usedBlocks;
+    usedBlocks = usedBlocks - 1;
   std::free(p);
 }
 
@@ -113,9 +115,9 @@ Dune::TestSuite testRelease(std::shared_ptr<Operator> op, std::shared_ptr<Commun
   };
 
   build(); // things that are allocated only once, such as buffers of streams, do not count
-  const auto before = usedBlocks;
+  const std::ptrdiff_t before = usedBlocks;
   build();
-  const auto leaked = usedBlocks - before;
+  const std::ptrdiff_t leaked = usedBlocks - before;
   t.check(leaked == 0) << leaked << " memory blocks are not released";
   t.check(thrown == (stop == Stop::exception)) << "Exception " << (thrown ? "not expected" : "missing");
   return t;
