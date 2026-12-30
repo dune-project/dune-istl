@@ -27,6 +27,8 @@ SPDX-License-Identifier: LicenseRef-GPL-2.0-only-with-DUNE-exception
 
 - Fix `KAMG::pre`, which added new coarse Krylov solvers at every call without removing the old ones.
 
+- Fix memory leak in `MatrixHierarchy::build` when the coarsening stops early or throws an exception.
+
 - Fix memory leak when redistributing a parallel matrices.
 
 - Fix handling of reduction in GMRes implementations
