@@ -6,6 +6,7 @@
 #define DUNE_AMG_MATRIXHIERARCHY_HH
 
 #include <algorithm>
+#include <memory>
 #include <tuple>
 #include "aggregates.hh"
 #include "graph.hh"
@@ -501,14 +502,20 @@ namespace Dune
 
         GraphTuple graphs = GraphCreator::create(*matrix, excluded, *info, OverlapFlags());
 
-        AggregatesMap* aggregatesMap=new AggregatesMap(std::get<1>(graphs)->maxVertex()+1);
+        // Own the graphs, so that they are also deleted if we stop coarsening or an exception is thrown.
+        // GraphCreator::free() deletes all of them but the matrix graph. They refer to the matrix graph
+        // and to excluded, and are therefore deleted first.
+        std::unique_ptr<typename GraphCreator::MatrixGraph> matrixGraph(std::get<0>(graphs));
+        auto freeGraphs = [](GraphTuple* g) { GraphCreator::free(*g); };
+        std::unique_ptr<GraphTuple, decltype(freeGraphs)> graphsGuard(&graphs, freeGraphs);
 
-        aggregatesMaps_.push_back(aggregatesMap);
+        // Handed over to aggregatesMaps_ once we know that there will be a coarser level.
+        auto aggregatesMapOwner = std::make_unique<AggregatesMap>(std::get<1>(graphs)->maxVertex()+1);
 
         Timer watch;
         watch.reset();
         auto [noAggregates, isoAggregates, oneAggregates, skippedAggregates] =
-          aggregatesMap->buildAggregates(matrix->getmat(), *(std::get<1>(graphs)), criterion, level==0);
+          aggregatesMapOwner->buildAggregates(matrix->getmat(), *(std::get<1>(graphs)), criterion, level==0);
 
         if(rank==0 && criterion.debugLevel()>2)
           std::cout<<" Have built "<<noAggregates<<" aggregates totally ("<<isoAggregates<<" isolated aggregates, "<<
@@ -542,14 +549,14 @@ namespace Dune
           else
             overlapEnd = end;
 
-          assert((UNKNOWNS)*(overlapEnd-overlapStart)==aggregatesMap->noVertices());
+          assert((UNKNOWNS)*(overlapEnd-overlapStart)==aggregatesMapOwner->noVertices());
           for(int j=0; j< UNKNOWNS; ++j)
             for(int i=0; i < UNKNOWNS; ++i)
             {
               if(i>=overlapStart && i<overlapEnd)
               {
                 int no = (j/2)*((UNKNOWNS)/2)+i/2;
-                (*aggregatesMap)[j*(overlapEnd-overlapStart)+i-overlapStart]=no;
+                (*aggregatesMapOwner)[j*(overlapEnd-overlapStart)+i-overlapStart]=no;
               }
             }
         }
@@ -578,10 +585,6 @@ namespace Dune
             else
               std::cerr<< "Could not build any aggregates. Probably no connected nodes."<<std::endl;
           }
-          aggregatesMap->free();
-          delete aggregatesMap;
-          aggregatesMaps_.pop_back();
-
           if(criterion.accumulate() && mlevel.isRedistributed() && info->communicator().size()>1) {
             // coarse level matrix was already redistributed, but to more than 1 process
             // Therefore need to delete the redistribution. Further down it will
@@ -595,6 +598,11 @@ namespace Dune
 
           break;
         }
+
+        // transfer ownership to the list of aggregates maps, releasing it only once the list holds the map
+        aggregatesMaps_.push_back(aggregatesMapOwner.get());
+        aggregatesMapOwner.release();
+
         unknowns =  noAggregates;
         dunknowns = dgnoAggregates;
 
@@ -611,11 +619,11 @@ namespace Dune
                          ::coarsen(*info,
                                    *(std::get<1>(graphs)),
                                    visitedMap,
-                                   *aggregatesMap,
+                                   *aggregatesMaps_.back(),
                                    *infoLevel,
                                    noAggregates,
                                    criterion.useFixedOrder());
-        GraphCreator::free(graphs);
+        graphsGuard.reset(); // not needed any more, save memory
 
         if(criterion.debugLevel()>2) {
           if(rank==0)
@@ -625,7 +633,7 @@ namespace Dune
         watch.reset();
 
         infoLevel->buildGlobalLookup(aggregates);
-        AggregatesPublisher<Vertex,OverlapFlags,ParallelInformation>::publish(*aggregatesMap,
+        AggregatesPublisher<Vertex,OverlapFlags,ParallelInformation>::publish(*aggregatesMaps_.back(),
                                                                               *info,
                                                                               infoLevel->globalLookup());
 
@@ -647,17 +655,17 @@ namespace Dune
         VisitedMap2 visitedMap2(visited.begin(), Dune::IdentityMap());
 
         std::shared_ptr<typename MatrixOperator::matrix_type>
-          coarseMatrix(productBuilder.build(*(std::get<0>(graphs)), visitedMap2,
+          coarseMatrix(productBuilder.build(*matrixGraph, visitedMap2,
                                             *info,
-                                            *aggregatesMap,
+                                            *aggregatesMaps_.back(),
                                             aggregates,
                                             OverlapFlags()));
         dverb<<"Building of sparsity pattern took "<<watch.elapsed()<<std::endl;
         watch.reset();
         info->freeGlobalLookup();
 
-        delete std::get<0>(graphs);
-        productBuilder.calculate(matrix->getmat(), *aggregatesMap, *coarseMatrix, *infoLevel, OverlapFlags());
+        matrixGraph.reset();
+        productBuilder.calculate(matrix->getmat(), *aggregatesMaps_.back(), *coarseMatrix, *infoLevel, OverlapFlags());
 
         if(criterion.debugLevel()>2) {
           if(rank==0)
@@ -676,8 +684,7 @@ namespace Dune
       infoLevel->freeGlobalLookup();
 
       built_=true;
-      AggregatesMap* aggregatesMap=new AggregatesMap(0);
-      aggregatesMaps_.push_back(aggregatesMap);
+      aggregatesMaps_.push_back(new AggregatesMap(0));
 
       if(criterion.debugLevel()>0) {
         if(level==criterion.maxLevel()) {
@@ -827,17 +834,9 @@ namespace Dune
     template<class M, class IS, class A>
     MatrixHierarchy<M,IS,A>::~MatrixHierarchy()
     {
-      typedef typename AggregatesMapList::reverse_iterator AggregatesMapIterator;
-      typedef typename ParallelMatrixHierarchy::Iterator Iterator;
-      typedef typename ParallelInformationHierarchy::Iterator InfoIterator;
-
-      AggregatesMapIterator amap = aggregatesMaps_.rbegin();
-      InfoIterator info = parallelInformation_.coarsest();
-      for(Iterator level=matrices_.coarsest(), finest=matrices_.finest(); level != finest;  --level, --info, ++amap) {
-        (*amap)->free();
-        delete *amap;
-      }
-      delete *amap;
+      // The number of maps does not match the number of levels if build() did not finish.
+      for (AggregatesMap* aggregatesMap : aggregatesMaps_)
+        delete aggregatesMap;
     }
 
     template<class M, class IS, class A>

@@ -70,6 +70,8 @@ dune_add_test(SOURCES graphtest.cc)
 
 dune_add_test(SOURCES kamgtest.cc)
 
+dune_add_test(SOURCES stalledcoarseningtest.cc)
+
 dune_add_test(SOURCES transfertest.cc)
 
 dune_add_test(NAME twolevelmethodschwarztest
