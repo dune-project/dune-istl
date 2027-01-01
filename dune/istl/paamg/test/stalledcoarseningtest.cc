@@ -20,7 +20,6 @@
 #include <dune/common/fmatrix.hh>
 #include <dune/common/fvector.hh>
 #include <dune/common/parallel/mpihelper.hh>
-#include <dune/common/shared_ptr.hh>
 #include <dune/common/test/testsuite.hh>
 
 #include <dune/istl/bcrsmatrix.hh>
