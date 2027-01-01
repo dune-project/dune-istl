@@ -253,6 +253,8 @@ namespace Dune
     void KAMG<M,X,S,P,K,A>::pre(Domain& x, Range& b)
     {
       amg.pre(x,b);
+      ksolvers.clear();
+      scalarproducts.clear();
       scalarproducts.reserve(amg.levels());
       ksolvers.reserve(amg.levels());
 
